@@ -1,0 +1,173 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Project {
+  id            String        @id @default(cuid())
+  name          String
+  address       String?
+  style         String?
+  squareFootage Int?
+  totalBudget   Float?
+  jurisdiction  String?
+  status        ProjectStatus @default(PLANNING)
+  startDate     DateTime?
+  targetEndDate DateTime?
+  notes         String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  phases    Phase[]
+  expenses  Expense[]
+  documents Document[]
+  budget    Budget?
+}
+
+enum ProjectStatus {
+  PLANNING
+  ACTIVE
+  PAUSED
+  COMPLETE
+}
+
+model Phase {
+  id                 String      @id @default(cuid())
+  projectId          String
+  project            Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  name               String
+  sequence           Int
+  status             PhaseStatus @default(NOT_STARTED)
+  estimatedStartDate DateTime?
+  estimatedEndDate   DateTime?
+  actualStartDate    DateTime?
+  actualEndDate      DateTime?
+  estimatedCost      Float?
+  notes              String?
+  createdAt          DateTime    @default(now())
+  updatedAt          DateTime    @updatedAt
+
+  tasks       Task[]
+  expenses    Expense[]
+  allocations BudgetAllocation[]
+}
+
+enum PhaseStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  COMPLETE
+  BLOCKED
+}
+
+model Task {
+  id            String     @id @default(cuid())
+  phaseId       String
+  phase         Phase      @relation(fields: [phaseId], references: [id], onDelete: Cascade)
+  title         String
+  description   String?
+  status        TaskStatus @default(TODO)
+  contractor    String?
+  estimatedCost Float?
+  actualCost    Float?
+  dueDate       DateTime?
+  completedAt   DateTime?
+  aiSuggested   Boolean    @default(false)
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  expenses Expense[]
+}
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  DONE
+  BLOCKED
+}
+
+model Budget {
+  id                 String   @id @default(cuid())
+  projectId          String   @unique
+  project            Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  totalAmount        Float
+  contingencyPercent Float    @default(10)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  allocations BudgetAllocation[]
+}
+
+model BudgetAllocation {
+  id              String         @id @default(cuid())
+  budgetId        String
+  budget          Budget         @relation(fields: [budgetId], references: [id], onDelete: Cascade)
+  phaseId         String?
+  phase           Phase?         @relation(fields: [phaseId], references: [id])
+  category        BudgetCategory
+  estimatedAmount Float
+  notes           String?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+}
+
+enum BudgetCategory {
+  LABOR
+  MATERIALS
+  PERMITS
+  DESIGN
+  CONTINGENCY
+  FINANCING
+  LAND
+  UTILITIES
+  OTHER
+}
+
+model Expense {
+  id            String         @id @default(cuid())
+  projectId     String
+  project       Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  phaseId       String?
+  phase         Phase?         @relation(fields: [phaseId], references: [id])
+  taskId        String?
+  task          Task?          @relation(fields: [taskId], references: [id])
+  category      BudgetCategory
+  amount        Float
+  description   String
+  vendor        String?
+  date          DateTime
+  paymentMethod String?
+  invoiceNumber String?
+  receiptUrl    String?
+  importedFrom  String?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+}
+
+model Document {
+  id         String       @id @default(cuid())
+  projectId  String
+  project    Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  name       String
+  type       DocumentType
+  url        String
+  mimeType   String?
+  sizeBytes  Int?
+  aiParsed   Boolean      @default(false)
+  aiSummary  String?
+  notes      String?
+  uploadedAt DateTime     @default(now())
+  expiresAt  DateTime?
+}
+
+enum DocumentType {
+  ARCHITECTURAL_PLAN
+  PERMIT
+  CONTRACT
+  INSPECTION
+  RECEIPT
+  FEATURE_SELECTION
+  OTHER
+}
